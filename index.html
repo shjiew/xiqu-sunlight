@@ -162,7 +162,10 @@
     <!-- Hero + Today's Smart Recommendation -->
     <section class="card hero">
       <div class="hero-top">
-        <h1 class="title">☀️ 西区晒场助手</h1>
+        <h1 id="appTitle" class="title" style="cursor:default;user-select:none;">☀️ 西区晒场助手</h1>
+      </div>
+      <div id="ownerStats" class="tag hidden" style="align-self:flex-start;">
+        累计访问 <span id="vercount_value_page_pv">--</span> 次 · 访客 <span id="vercount_value_site_uv">--</span> 人
       </div>
       <div class="rec-box">
         <div id="recMain" class="rec-main">正在计算今日最佳晒被位置...</div>
@@ -1232,6 +1235,44 @@ function wireUI() {
   });
 }
 
+function initSilentCounter() {
+  const statsEl = document.getElementById('ownerStats');
+  if (location.hash === '#stats') statsEl.classList.remove('hidden');
+
+  let taps = 0, lastTap = 0;
+  document.getElementById('appTitle').addEventListener('click', () => {
+    const now = Date.now();
+    taps = (now - lastTap < 2000) ? taps + 1 : 1;
+    lastTap = now;
+    if (taps >= 5) {
+      statsEl.classList.toggle('hidden');
+      taps = 0;
+    }
+  });
+
+  if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+  const s = document.createElement('script');
+  s.async = true;
+  s.src = 'https://cn.vercount.one/js';
+  s.onerror = () => {
+    try {
+      fetch('https://events.vercount.one/api/v2/log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: location.origin + location.pathname })
+      }).then(r => r.json()).then(d => {
+        if (d && d.data) {
+          const pv = document.getElementById('vercount_value_page_pv');
+          const uv = document.getElementById('vercount_value_site_uv');
+          if (pv && d.data.page_pv != null) pv.textContent = d.data.page_pv;
+          if (uv && d.data.site_uv != null) uv.textContent = d.data.site_uv;
+        }
+      }).catch(() => {});
+    } catch (_) {}
+  };
+  document.head.appendChild(s);
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('slDay').value = state.dayOfYear;
   document.getElementById('slTime').value = state.clockHours;
@@ -1241,6 +1282,7 @@ window.addEventListener('DOMContentLoaded', () => {
   wireUI();
   annualData = computeAnnual(state.zoneFilter);
   updateDay();
+  initSilentCounter();
 });
 </script>
 </body>
