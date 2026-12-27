@@ -21,7 +21,7 @@
       --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
     }
     @media (prefers-color-scheme: dark) {
-      :root {
+      :root:not([data-theme="light"]) {
         --bg: #0b1120;
         --card: #111827;
         --soft: #1e293b;
@@ -36,6 +36,21 @@
         --blue: #60a5fa;
         --shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
       }
+    }
+    :root[data-theme="dark"] {
+      --bg: #0b1120;
+      --card: #111827;
+      --soft: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #273449;
+      --accent: #f59e0b;
+      --accent-bg: rgba(245, 158, 11, 0.16);
+      --accent-text: #fde68a;
+      --green: #34d399;
+      --green-bg: rgba(16, 185, 129, 0.16);
+      --blue: #60a5fa;
+      --shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -163,6 +178,7 @@
     <section class="card hero">
       <div class="hero-top">
         <h1 id="appTitle" class="title" style="cursor:default;user-select:none;">☀️ 西区晒场助手</h1>
+        <button id="btnTheme" style="min-height:32px;padding:5px 11px;font-size:12px;">🌙 夜间色调</button>
       </div>
       <div id="ownerStats" class="tag hidden" style="align-self:flex-start;">
         累计访问 <span id="vercount_value_page_pv">--</span> 次 · 访客 <span id="vercount_value_site_uv">--</span> 人
@@ -173,13 +189,10 @@
       </div>
     </section>
 
-    <!-- Interactive 3D Viewport (with automatic 2D Canvas fallback) -->
+    <!-- Interactive 3D Viewport (North-Up Top-Down + automatic 2D Canvas fallback) -->
     <section class="card">
       <div class="vp-bar">
-        <div class="btn-row">
-          <button class="cam-btn active" data-cam="ne">鸟瞰全景</button>
-          <button class="cam-btn" data-cam="top">正上俯视</button>
-        </div>
+        <span style="font-size:13px;font-weight:600;color:var(--muted);">上北下南 · 俯视图</span>
         <div class="btn-row">
           <button id="btnHeat">日照热图</button>
         </div>
@@ -731,15 +744,27 @@ const state = {
   nightNotice: initToday.isNight,
   zoneFilter: 'all',
   showHeatmap: false,
-  camPreset: 'ne',
-  camYaw: 0.72, camPitch: 0.54, camDist: 56, camTarget: [17.0, 3.2, -19.5],
+  camYaw: Math.PI + SITE.yaw * DEG2RAD,
+  camPitch: 1.46,
+  camDist: 66,
+  camTarget: [16.5, 0, -20.5],
   playing: false
 };
 
 let gl = null, glRes = null, use2DFallback = false;
 let daySummary = null, annualData = null, lastSun = null;
 
-function isDark() { return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches; }
+function isDark() {
+  const attr = document.documentElement.getAttribute('data-theme');
+  if (attr === 'dark') return true;
+  if (attr === 'light') return false;
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+function syncThemeButton() {
+  const btn = document.getElementById('btnTheme');
+  if (btn) btn.textContent = isDark() ? '☀️ 日间色调' : '🌙 夜间色调';
+}
 
 // === WEBGL INIT & 2D FALLBACK ===
 function initWebGL() {
@@ -832,12 +857,15 @@ function renderFallback2D(w, h, dpr) {
   ctx.fillRect(0, 0, w, h);
 
   const scale = Math.min(w / 78, h / 62);
-  const toX = x => w * 0.5 + (x - 10) * scale;
-  const toY = z => h * 0.5 + (z + 18) * scale;
+  ctx.save();
+  ctx.translate(w * 0.5, h * 0.5);
+  ctx.rotate(-SITE.yaw * DEG2RAD);
+  const toX = x => (x - 16.5) * scale;
+  const toY = z => (z + 20.5) * scale;
 
   // Eastern main road & connected asphalt pad
   ctx.fillStyle = '#475569';
-  ctx.fillRect(toX(39.5), 0, 7.5 * scale, h);
+  ctx.fillRect(toX(39.5), -h, 7.5 * scale, h * 2);
   ctx.fillStyle = '#334155';
   ctx.fillRect(toX(2.5), toY(-22.4), 38.0 * scale, 6.4 * scale);
   ctx.fillRect(toX(25.4), toY(-30.0), 6.0 * scale, 9.8 * scale);
@@ -859,6 +887,7 @@ function renderFallback2D(w, h, dpr) {
     else { ctx.moveTo(toX(r.x - r.w / 2), toY(r.z)); ctx.lineTo(toX(r.x + r.w / 2), toY(r.z)); }
     ctx.stroke();
   }
+  ctx.restore();
 }
 
 function drawBadge(ctx, x, y, txt, bg, fg) {
@@ -1157,15 +1186,14 @@ function togglePlay() {
 }
 
 function wireUI() {
-  document.querySelectorAll('.cam-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const p = btn.getAttribute('data-cam');
-      state.camPreset = p;
-      document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('active', b === btn));
-      if (p === 'ne') { state.camYaw = 0.72; state.camPitch = 0.54; state.camDist = 56; state.camTarget = [17, 3.2, -19.5]; }
-      else if (p === 'top') { state.camYaw = 0.0; state.camPitch = 1.48; state.camDist = 72; state.camTarget = [18, 0, -21]; }
-      renderViewport();
-    });
+  document.getElementById('btnTheme').addEventListener('click', () => {
+    const next = isDark() ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('xiqu_theme', next); } catch (_) {}
+    syncThemeButton();
+    renderViewport();
+    for (const z of ['A', 'B', 'C']) renderMiniBar(z);
+    renderAnnual();
   });
 
   document.getElementById('btnHeat').addEventListener('click', e => {
@@ -1274,6 +1302,11 @@ function initSilentCounter() {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
+  try {
+    const saved = localStorage.getItem('xiqu_theme');
+    if (saved === 'dark' || saved === 'light') document.documentElement.setAttribute('data-theme', saved);
+  } catch (_) {}
+  syncThemeButton();
   document.getElementById('slDay').value = state.dayOfYear;
   document.getElementById('slTime').value = state.clockHours;
   initWebGL();
