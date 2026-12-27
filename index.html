@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>西区晒场助手</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --soft: #f1f5f9;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #d97706;
+      --accent-bg: #fef3c7;
+      --accent-text: #92400e;
+      --green: #059669;
+      --green-bg: #d1fae5;
+      --blue: #2563eb;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --card: #111827;
+        --soft: #1e293b;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --border: #273449;
+        --accent: #f59e0b;
+        --accent-bg: rgba(245, 158, 11, 0.16);
+        --accent-text: #fde68a;
+        --green: #34d399;
+        --green-bg: rgba(16, 185, 129, 0.16);
+        --blue: #60a5fa;
+        --shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
+      }
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-size: 14px; line-height: 1.45;
+      overflow-x: hidden;
+    }
+    .app {
+      max-width: 860px; margin: 0 auto;
+      padding: 12px 12px calc(24px + env(safe-area-inset-bottom));
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; box-shadow: var(--shadow); overflow: hidden;
+    }
+    .hero { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+    .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .title { font-size: 18px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+    .tag {
+      font-size: 12px; color: var(--muted); background: var(--soft);
+      border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px;
+    }
+    .rec-box {
+      background: var(--accent-bg); border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 10px; padding: 10px 12px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .rec-main { font-size: 14px; font-weight: 700; color: var(--accent-text); }
+    .rec-sub { font-size: 12px; color: var(--text); opacity: 0.86; }
+
+    /* Viewport */
+    .vp-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border-bottom: 1px solid var(--border);
+      overflow-x: auto; -webkit-overflow-scrolling: touch;
+    }
+    .btn-row { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    button {
+      font: inherit; color: var(--text); background: var(--soft);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 11px; min-height: 36px; font-size: 13px; font-weight: 500;
+      cursor: pointer; white-space: nowrap; transition: opacity 0.15s, background 0.15s;
+    }
+    button:active { opacity: 0.75; }
+    button.active { background: var(--accent); color: #111827; border-color: var(--accent); font-weight: 700; }
+    .vp-wrap { position: relative; width: 100%; height: 310px; background: #1e293b; overflow: hidden; }
+    @media (min-width: 640px) { .vp-wrap { height: 420px; } }
+    .vp-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    #glCanvas, #fallback2d { touch-action: none; }
+    #hudCanvas { pointer-events: none; }
+    .vp-hint {
+      position: absolute; left: 10px; bottom: 8px; z-index: 2;
+      font-size: 12px; padding: 4px 8px; border-radius: 6px;
+      background: rgba(15, 23, 42, 0.72); color: #e2e8f0; pointer-events: none;
+    }
+    .heat-legend {
+      position: absolute; right: 10px; bottom: 8px; z-index: 2;
+      font-size: 12px; padding: 5px 8px; border-radius: 6px;
+      background: rgba(15, 23, 42, 0.82); color: #f8fafc; pointer-events: none;
+      display: none; align-items: center; gap: 6px;
+    }
+    .heat-legend.show { display: flex; }
+    .heat-grad { width: 64px; height: 8px; border-radius: 4px; background: linear-gradient(90deg,#1d4ed8,#0d9488 35%,#f59e0b 70%,#fde047); }
+
+    /* Controls */
+    .ctrl { padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+    .chips { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+    .btn-play { background: var(--accent); color: #111827; border-color: var(--accent); font-weight: 700; margin-left: auto; }
+    .sliders { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 600px) { .sliders { grid-template-columns: 1fr 1fr; } }
+    .sl-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 6px; }
+    .sl-val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; font-size: 14px; }
+    input[type="range"] {
+      width: 100%; height: 8px; border-radius: 999px; background: var(--soft);
+      appearance: none; -webkit-appearance: none; outline: none; margin: 4px 0;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 24px; height: 24px; border-radius: 50%;
+      background: var(--accent); border: 2px solid var(--card);
+      box-shadow: 0 1px 5px rgba(0, 0, 0, 0.28); cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 24px; height: 24px; border-radius: 50%;
+      background: var(--accent); border: 2px solid var(--card); cursor: pointer;
+    }
+
+    /* Zone Cards */
+    .zones-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; }
+    .zones-title { font-size: 14px; font-weight: 700; }
+    .zones-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 640px) { .zones-grid { grid-template-columns: repeat(3, 1fr); } }
+    .z-card {
+      background: var(--card); border: 2px solid var(--border); border-radius: 12px;
+      padding: 12px; cursor: pointer; display: flex; flex-direction: column; gap: 6px;
+      transition: border-color 0.15s, transform 0.1s;
+    }
+    .z-card:active { transform: scale(0.99); }
+    .z-card.selected { border-color: var(--accent); }
+    .z-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .z-name { font-size: 15px; font-weight: 700; }
+    .z-badge { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--soft); }
+    .z-badge.lit { background: var(--accent-bg); color: var(--accent-text); }
+    .z-badge.best { background: var(--green-bg); color: var(--green); }
+    .z-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .z-hours { font-size: 20px; font-weight: 800; font-family: ui-monospace, monospace; }
+    .z-win { font-size: 12px; color: var(--muted); font-family: ui-monospace, monospace; }
+    .z-bar-wrap { width: 100%; height: 24px; border-radius: 6px; overflow: hidden; background: var(--soft); border: 1px solid var(--border); }
+    .z-bar-wrap canvas { width: 100%; height: 100%; display: block; }
+
+    /* Bottom Tabs */
+    .tab-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .tab-panel { padding: 12px 14px; }
+    .hidden { display: none !important; }
+    .ann-wrap { width: 100%; height: 220px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: var(--soft); }
+    .ann-wrap canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <!-- Hero + Today's Smart Recommendation -->
+    <section class="card hero">
+      <div class="hero-top">
+        <h1 class="title">☀️ 西区晒场助手</h1>
+      </div>
+      <div class="rec-box">
+        <div id="recMain" class="rec-main">正在计算今日最佳晒被位置...</div>
+        <div id="recSub" class="rec-sub">--</div>
+      </div>
+    </section>
+
+    <!-- Interactive 3D Viewport (with automatic 2D Canvas fallback) -->
+    <section class="card">
+      <div class="vp-bar">
+        <div class="btn-row">
+          <button class="cam-btn active" data-cam="ne">鸟瞰全景</button>
+          <button class="cam-btn" data-cam="top">正上俯视</button>
+        </div>
+        <div class="btn-row">
+          <button id="btnHeat">日照热图</button>
+        </div>
+      </div>
+      <div id="vpWrap" class="vp-wrap">
+        <canvas id="glCanvas"></canvas>
+        <canvas id="fallback2d" class="hidden"></canvas>
+        <canvas id="hudCanvas"></canvas>
+        <div id="vpHint" class="vp-hint">单指拖动旋转 · 双指捏合缩放</div>
+        <div id="heatLegend" class="heat-legend">
+          <span>0h</span><div class="heat-grad"></div><span id="heatMax">10h</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Date & Time Controls -->
+    <section class="card ctrl">
+      <div class="chips">
+        <button class="chip-btn" data-jump="now">今天此刻</button>
+        <button class="chip-btn" data-jump="80">春分</button>
+        <button class="chip-btn" data-jump="172">夏至</button>
+        <button class="chip-btn" data-jump="266">秋分</button>
+        <button class="chip-btn" data-jump="355">冬至</button>
+        <button id="btnPlay" class="btn-play">▶ 播放全天</button>
+      </div>
+      <div class="sliders">
+        <div>
+          <div class="sl-head">
+            <span>日期</span>
+            <span id="lblDate" class="sl-val">--</span>
+          </div>
+          <input id="slDay" type="range" min="1" max="365" step="1" value="361" />
+        </div>
+        <div>
+          <div class="sl-head">
+            <span>时间（北京时间）</span>
+            <span id="lblTime" class="sl-val">--</span>
+          </div>
+          <input id="slTime" type="range" min="6" max="19" step="0.0833333333" value="12" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Tappable A / B / C Three-Zone Cards -->
+    <div class="zones-head">
+      <span class="zones-title">三个晒被区今日对比（点卡片高亮查看）</span>
+      <button id="btnAllZones" class="active" style="min-height:30px;padding:4px 10px;font-size:12px;">全部三区</button>
+    </div>
+    <section class="zones-grid">
+      <div class="z-card" data-zone="A">
+        <div class="z-top">
+          <span class="z-name">A区 · 南排前杆</span>
+          <span id="zBadgeA" class="z-badge">--</span>
+        </div>
+        <div class="z-meta">
+          <span id="zHoursA" class="z-hours">-- h</span>
+          <span id="zBestA" class="z-badge best hidden">⭐ 今日首选</span>
+        </div>
+        <div id="zWinA" class="z-win">--</div>
+        <div class="z-bar-wrap"><canvas id="zBarA"></canvas></div>
+      </div>
+
+      <div class="z-card" data-zone="B">
+        <div class="z-top">
+          <span class="z-name">B区 · 北排后杆</span>
+          <span id="zBadgeB" class="z-badge">--</span>
+        </div>
+        <div class="z-meta">
+          <span id="zHoursB" class="z-hours">-- h</span>
+          <span id="zBestB" class="z-badge best hidden">⭐ 今日首选</span>
+        </div>
+        <div id="zWinB" class="z-win">--</div>
+        <div class="z-bar-wrap"><canvas id="zBarB"></canvas></div>
+      </div>
+
+      <div class="z-card" data-zone="C">
+        <div class="z-top">
+          <span class="z-name">C区 · 东侧北伸</span>
+          <span id="zBadgeC" class="z-badge">--</span>
+        </div>
+        <div class="z-meta">
+          <span id="zHoursC" class="z-hours">-- h</span>
+          <span id="zBestC" class="z-badge best hidden">⭐ 今日首选</span>
+        </div>
+        <div id="zWinC" class="z-win">--</div>
+        <div class="z-bar-wrap"><canvas id="zBarC"></canvas></div>
+      </div>
+    </section>
+
+    <!-- Bottom Annual Heatmap -->
+    <section class="card">
+      <div class="tab-bar">
+        <span class="zones-title">全年日照图</span>
+        <span id="annZoneLabel" class="tag">当前显示：全部三区</span>
+      </div>
+      <div class="tab-panel">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">点击或滑动下方热力图，可快速预览全年任意一天与时刻的 3D 光影</div>
+        <div class="ann-wrap"><canvas id="annualCanvas"></canvas></div>
+      </div>
+    </section>
+  </main>
+
+<script>
+// === CORE_MODEL_START ===
+const DEG2RAD = Math.PI / 180;
+const RAD2DEG = 180 / Math.PI;
+
+const SITE = {
+  lat: 31.0276,
+  lon: 121.4239,
+  tz: 8,
+  yaw: 19.9,
+  rackHeight: 1.6,
+  floorHeight: 3.25
+};
+
+// 4 calibrated shadow boxes: X41, X44, X42, X41 pitched roof crown
+const SCENE_BOXES = [
+  { id: 0, role: 'main',  name: '西41舍',       min: [-27.6,  0.0,   0.0], max: [ 27.6, 21.0,  10.8], color: [0.88, 0.82, 0.72] },
+  { id: 1, role: 'north', name: '西44舍',       min: [-26.85, 0.0, -40.3], max: [ 24.65, 21.0, -29.0], color: [0.88, 0.82, 0.72] },
+  { id: 2, role: 'west',  name: '西42舍',       min: [-94.6,  0.0,   3.8], max: [-42.3, 21.0,  14.7], color: [0.84, 0.79, 0.71] },
+  { id: 3, role: 'roof',  name: '西41舍坡屋顶', min: [-26.0, 21.0,   1.8], max: [ 26.0, 23.0,   9.0], color: [0.27, 0.29, 0.33] }
+];
+
+// 14 photo-calibrated racks (all feet strictly inside the L-shaped black asphalt pad)
+const SJTU_RACKS = [
+  { id: 'A1', zone: 'A', orient: 'EW', x:  5.2, z: -17.2, w: 3.2, pipeCol: [0.22, 0.52, 0.88], quilt: false },
+  { id: 'A2', zone: 'A', orient: 'EW', x: 11.2, z: -17.2, w: 3.2, pipeCol: [0.89, 0.86, 0.77], quilt: false },
+  { id: 'A3', zone: 'A', orient: 'EW', x: 17.2, z: -17.2, w: 3.2, pipeCol: [0.22, 0.52, 0.88], quilt: false },
+  { id: 'A4', zone: 'A', orient: 'EW', x: 23.2, z: -17.2, w: 3.2, pipeCol: [0.89, 0.86, 0.77], quilt: false },
+  { id: 'A5', zone: 'A', orient: 'EW', x: 29.2, z: -17.2, w: 3.2, pipeCol: [0.22, 0.52, 0.88], quilt: false },
+  { id: 'A6', zone: 'A', orient: 'EW', x: 35.2, z: -17.4, w: 3.2, pipeCol: [0.89, 0.86, 0.77], quilt: false },
+  { id: 'B1', zone: 'B', orient: 'EW', x:  7.9, z: -21.6, w: 3.2, pipeCol: [0.86, 0.83, 0.74], quilt: false },
+  { id: 'B2', zone: 'B', orient: 'EW', x: 13.9, z: -21.6, w: 3.2, pipeCol: [0.86, 0.83, 0.74], quilt: false },
+  { id: 'B3', zone: 'B', orient: 'EW', x: 19.9, z: -21.6, w: 3.2, pipeCol: [0.72, 0.56, 0.42], quilt: true, quiltCol: [0.92, 0.93, 0.95] },
+  { id: 'B4', zone: 'B', orient: 'EW', x: 25.9, z: -21.6, w: 3.2, pipeCol: [0.72, 0.56, 0.42], quilt: false },
+  { id: 'C1', zone: 'C', orient: 'NS', x: 26.8, z: -27.9, w: 2.5, pipeCol: [0.22, 0.52, 0.88], quilt: true, quiltCol: [0.95, 0.97, 0.99] },
+  { id: 'C2', zone: 'C', orient: 'NS', x: 26.8, z: -24.7, w: 2.5, pipeCol: [0.22, 0.52, 0.88], quilt: true, quiltCol: [0.98, 0.96, 0.92] },
+  { id: 'C3', zone: 'C', orient: 'NS', x: 29.8, z: -26.3, w: 2.5, pipeCol: [0.88, 0.52, 0.24], quilt: true, quiltCol: [0.97, 0.97, 0.98] },
+  { id: 'C4', zone: 'C', orient: 'NS', x: 29.8, z: -23.1, w: 2.5, pipeCol: [0.22, 0.52, 0.88], quilt: true, quiltCol: [0.85, 0.93, 0.98] }
+];
+
+function computeSunPosition(dayOfYear, clockHours) {
+  const gamma = (2 * Math.PI / 365) * (dayOfYear - 1 + (clockHours - 12) / 24);
+  const eot = 229.18 * (
+    0.000075 + 0.001868 * Math.cos(gamma) - 0.032077 * Math.sin(gamma)
+    - 0.014615 * Math.cos(2 * gamma) - 0.040849 * Math.sin(2 * gamma)
+  );
+  const decl = 0.006918 - 0.399912 * Math.cos(gamma) + 0.070257 * Math.sin(gamma)
+    - 0.006758 * Math.cos(2 * gamma) + 0.000907 * Math.sin(2 * gamma)
+    - 0.002697 * Math.cos(3 * gamma) + 0.001480 * Math.sin(3 * gamma);
+
+  const tst = clockHours * 60 + eot + 4 * SITE.lon - 60 * SITE.tz;
+  const ha = (tst / 4 - 180) * DEG2RAD;
+  const phi = SITE.lat * DEG2RAD;
+
+  const E = -Math.cos(decl) * Math.sin(ha);
+  const N = Math.sin(decl) * Math.cos(phi) - Math.cos(decl) * Math.sin(phi) * Math.cos(ha);
+  const U = Math.sin(phi) * Math.sin(decl) + Math.cos(phi) * Math.cos(decl) * Math.cos(ha);
+
+  const altRad = Math.asin(Math.max(-1, Math.min(1, U)));
+  const altDeg = altRad * RAD2DEG;
+  const cy = Math.cos(SITE.yaw * DEG2RAD), sy = Math.sin(SITE.yaw * DEG2RAD);
+  const sunLocal = [E * cy + N * sy, U, -(-E * sy + N * cy)];
+  return { altRad, altDeg, sunLocal };
+}
+
+function intersectRayAABB(ox, oy, oz, dx, dy, dz, box) {
+  const invX = 1 / (Math.abs(dx) < 1e-6 ? (dx < 0 ? -1e-6 : 1e-6) : dx);
+  const invY = 1 / (Math.abs(dy) < 1e-6 ? (dy < 0 ? -1e-6 : 1e-6) : dy);
+  const invZ = 1 / (Math.abs(dz) < 1e-6 ? (dz < 0 ? -1e-6 : 1e-6) : dz);
+  const tx1 = (box.min[0] - ox) * invX, tx2 = (box.max[0] - ox) * invX;
+  const ty1 = (box.min[1] - oy) * invY, ty2 = (box.max[1] - oy) * invY;
+  const tz1 = (box.min[2] - oz) * invZ, tz2 = (box.max[2] - oz) * invZ;
+  const tmin = Math.max(Math.min(tx1, tx2), Math.min(ty1, ty2), Math.min(tz1, tz2));
+  const tmax = Math.min(Math.max(tx1, tx2), Math.max(ty1, ty2), Math.max(tz1, tz2));
+  return tmax > Math.max(tmin, 0.001) ? (tmin > 0.001 ? tmin : tmax) : null;
+}
+
+function testPointSunlit(x, y, z, sunLocal) {
+  if (sunLocal[1] <= 0) return false;
+  for (let i = 0; i < SCENE_BOXES.length; i++) {
+    if (intersectRayAABB(x, y, z, sunLocal[0], sunLocal[1], sunLocal[2], SCENE_BOXES[i]) !== null) return false;
+  }
+  return true;
+}
+
+function evaluateZone(sun, zone, dense) {
+  if (sun.altDeg <= 0) return 0;
+  const racks = zone === 'all' ? SJTU_RACKS : SJTU_RACKS.filter(r => r.zone === zone);
+  const span = dense ? [-0.35, 0, 0.35] : [0];
+  const ys = dense ? [SITE.rackHeight, SITE.rackHeight - 0.45] : [SITE.rackHeight - 0.2];
+  let lit = 0, total = 0;
+  for (let i = 0; i < racks.length; i++) {
+    const r = racks[i];
+    for (let s = 0; s < span.length; s++) {
+      const px = r.orient === 'NS' ? r.x : r.x + span[s] * r.w;
+      const pz = r.orient === 'NS' ? r.z + span[s] * r.w : r.z;
+      for (let yi = 0; yi < ys.length; yi++) {
+        total++;
+        if (testPointSunlit(px, ys[yi], pz, sun.sunLocal)) lit++;
+      }
+    }
+  }
+  return total ? lit / total : 0;
+}
+
+function formatTimeHM(h) {
+  const m = Math.round(h * 60);
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+function extractWindows(slots, thr = 0.5) {
+  const wins = [];
+  let st = null;
+  for (let i = 0; i < slots.length; i++) {
+    const ok = slots[i].r >= thr;
+    if (ok && st === null) st = slots[i].t;
+    if (!ok && st !== null) { wins.push([st, slots[i].t]); st = null; }
+  }
+  if (st !== null) wins.push([st, slots[slots.length - 1].t]);
+  return wins;
+}
+
+function formatWindows(wins) {
+  return wins.length ? wins.map(w => `${formatTimeHM(w[0])}–${formatTimeHM(w[1])}`).join('，') : '基本被遮挡';
+}
+
+function computeDaySummary(dayOfYear) {
+  const zones = ['A', 'B', 'C'];
+  const byZone = { A: { slots: [], hours: 0 }, B: { slots: [], hours: 0 }, C: { slots: [], hours: 0 } };
+  const hnx = 18, hnz = 10;
+  const heatGrid = new Float32Array(hnx * hnz);
+  const stepMin = 10, stepH = stepMin / 60;
+
+  for (let m = 6 * 60; m <= 19 * 60; m += stepMin) {
+    const t = m / 60;
+    const sun = computeSunPosition(dayOfYear, t);
+    for (const z of zones) {
+      const r = evaluateZone(sun, z, false);
+      byZone[z].slots.push({ t, r, alt: sun.altDeg });
+      byZone[z].hours += r * stepH;
+    }
+    if (sun.altDeg > 0) {
+      for (let iz = 0; iz < hnz; iz++) {
+        const gz = -30.0 + (iz + 0.5) / hnz * 14.5;
+        for (let ix = 0; ix < hnx; ix++) {
+          const gx = 2.0 + (ix + 0.5) / hnx * 35.8;
+          if (testPointSunlit(gx, SITE.rackHeight, gz, sun.sunLocal)) {
+            heatGrid[iz * hnx + ix] += stepH;
+          }
+        }
+      }
+    }
+  }
+
+  let bestZone = 'C', bestH = -1;
+  for (const z of zones) {
+    byZone[z].wins = extractWindows(byZone[z].slots, 0.5);
+    if (byZone[z].hours > bestH) { bestH = byZone[z].hours; bestZone = z; }
+  }
+  let maxHeat = 4.0;
+  for (let i = 0; i < heatGrid.length; i++) if (heatGrid[i] > maxHeat) maxHeat = heatGrid[i];
+
+  return { byZone, bestZone, heatGrid, hnx, hnz, maxHeat };
+}
+
+function computeAnnual(zoneFilter) {
+  const nD = 73, nT = 52;
+  const grid = new Float32Array(nD * nT);
+  for (let id = 0; id < nD; id++) {
+    const day = 1 + id * 5;
+    for (let it = 0; it < nT; it++) {
+      const sun = computeSunPosition(day, 6 + it * 0.25);
+      grid[id * nT + it] = sun.altDeg <= 0 ? -1 : evaluateZone(sun, zoneFilter, false);
+    }
+  }
+  return { nD, nT, grid };
+}
+
+function dayToStr(doy) {
+  const d = new Date(2026, 0, doy);
+  return `${d.getMonth() + 1}月${d.getDate()}日`;
+}
+// === CORE_MODEL_END ===
+
+// === STRICT GLSL ES 1.00 SHADERS ===
+const VS_SOLID = `
+attribute vec3 aPos; attribute vec3 aNormal; attribute vec3 aColor; attribute float aMatType;
+uniform mat4 uViewProj;
+varying vec3 vWorldPos; varying vec3 vNormal; varying vec3 vColor; varying float vMatType;
+void main() {
+  vWorldPos = aPos; vNormal = aNormal; vColor = aColor; vMatType = aMatType;
+  gl_Position = uViewProj * vec4(aPos, 1.0);
+}`;
+
+const FS_SOLID = `
+precision highp float;
+varying vec3 vWorldPos; varying vec3 vNormal; varying vec3 vColor; varying float vMatType;
+
+uniform vec3 uSunDir;
+uniform float uSunAltDeg;
+uniform float uShowHeatmap;
+uniform sampler2D uHeatTex;
+uniform float uIsDark;
+
+uniform vec3 uBMin0; uniform vec3 uBMax0;
+uniform vec3 uBMin1; uniform vec3 uBMax1;
+uniform vec3 uBMin2; uniform vec3 uBMax2;
+uniform vec3 uBMin3; uniform vec3 uBMax3;
+
+bool hitBox(vec3 ro, vec3 rd, vec3 bmin, vec3 bmax) {
+  float sx = abs(rd.x) < 1e-5 ? (rd.x < 0.0 ? -1e-5 : 1e-5) : rd.x;
+  float sy = abs(rd.y) < 1e-5 ? (rd.y < 0.0 ? -1e-5 : 1e-5) : rd.y;
+  float sz = abs(rd.z) < 1e-5 ? (rd.z < 0.0 ? -1e-5 : 1e-5) : rd.z;
+  vec3 invD = vec3(1.0 / sx, 1.0 / sy, 1.0 / sz);
+  vec3 t1 = (bmin - ro) * invD;
+  vec3 t2 = (bmax - ro) * invD;
+  vec3 tMinV = min(t1, t2);
+  vec3 tMaxV = max(t1, t2);
+  return min(min(tMaxV.x, tMaxV.y), tMaxV.z) > max(max(max(tMinV.x, tMinV.y), tMinV.z), 0.001);
+}
+
+bool inBuildingShadow(vec3 pos, vec3 nrm) {
+  if (uSunDir.y <= 0.0) return true;
+  vec3 ro = pos + nrm * 0.04;
+  if (hitBox(ro, uSunDir, uBMin0, uBMax0)) return true;
+  if (hitBox(ro, uSunDir, uBMin1, uBMax1)) return true;
+  if (hitBox(ro, uSunDir, uBMin2, uBMax2)) return true;
+  if (hitBox(ro, uSunDir, uBMin3, uBMax3)) return true;
+  return false;
+}
+
+float sdRoundBox(vec2 p, vec2 c, vec2 b, float r) {
+  vec2 q = abs(p - c) - b + vec2(r);
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float smin(float a, float b, float k) {
+  float h = max(k - abs(a - b), 0.0) / k;
+  return min(a, b) - h * h * k * 0.25;
+}
+
+float asphaltDist(vec2 q) {
+  float dMain = sdRoundBox(q, vec2(21.5, -19.2), vec2(19.0, 3.2), 1.8);
+  float tx = clamp((q.x - 25.4) / 6.0, 0.0, 1.0);
+  float zTop = -30.0 + 2.0 * tx;
+  float zBot = -20.2;
+  float dNorth = sdRoundBox(q, vec2(28.4, 0.5 * (zTop + zBot)), vec2(3.0, 0.5 * (zBot - zTop)), 1.0);
+  return smin(dMain, dNorth, 2.2);
+}
+
+vec3 heatColor(float v) {
+  vec3 c0 = vec3(0.11, 0.31, 0.85), c1 = vec3(0.05, 0.58, 0.53);
+  vec3 c2 = vec3(0.96, 0.62, 0.04), c3 = vec3(0.99, 0.88, 0.28);
+  if (v < 0.33) return mix(c0, c1, v / 0.33);
+  if (v < 0.68) return mix(c1, c2, (v - 0.33) / 0.35);
+  return mix(c2, c3, (v - 0.68) / 0.32);
+}
+
+void main() {
+  if (vMatType > 3.5 && vMatType < 4.5) { gl_FragColor = vec4(vColor, 1.0); return; }
+  vec3 nrm = normalize(vNormal);
+  vec3 baseCol = vColor;
+  float em = 0.0;
+
+  if (vMatType < 0.5) {
+    baseCol = uIsDark > 0.5 ? vec3(0.24, 0.33, 0.22) : vec3(0.45, 0.56, 0.36);
+    float dRoad = abs(vWorldPos.x - 43.25) - 3.75;
+    float dPad = asphaltDist(vWorldPos.xz);
+    float dAll = smin(dPad, dRoad, 1.6);
+    if (dRoad <= 0.0) {
+      baseCol = uIsDark > 0.5 ? vec3(0.30, 0.32, 0.35) : vec3(0.56, 0.58, 0.60);
+    } else if (dAll <= 0.0) {
+      baseCol = uIsDark > 0.5 ? vec3(0.20, 0.22, 0.25) : vec3(0.32, 0.34, 0.37);
+    } else if (dAll <= 0.26) {
+      baseCol = vec3(0.84, 0.85, 0.86);
+    }
+
+    if (uShowHeatmap > 0.5 && dPad <= 0.35 && dRoad > 0.0 &&
+        vWorldPos.x >= 2.0 && vWorldPos.x <= 37.8 && vWorldPos.z >= -30.0 && vWorldPos.z <= -15.5) {
+      float u = (vWorldPos.x - 2.0) / 35.8;
+      float v = (vWorldPos.z + 30.0) / 14.5;
+      baseCol = mix(baseCol, heatColor(texture2D(uHeatTex, vec2(u, v)).r), 0.78);
+    }
+    float fade = smoothstep(80.0, 128.0, length(vWorldPos.xz));
+    baseCol = mix(baseCol, uIsDark > 0.5 ? vec3(0.11, 0.15, 0.22) : vec3(0.72, 0.78, 0.84), fade * 0.65);
+  } else if (vMatType < 1.5 && abs(nrm.y) < 0.5) {
+    float fh = 3.25;
+    float fy = fract(vWorldPos.y / fh);
+    float hc = abs(nrm.z) > 0.5 ? vWorldPos.x : vWorldPos.z;
+    float fx = fract(hc / 3.4);
+    float pil = abs(fract((hc + 2.0) / 14.0) - 0.5);
+    if (vWorldPos.y < 1.25 || (vWorldPos.y > fh * 4.85 && vWorldPos.y < fh * 5.25)) baseCol = vec3(0.76, 0.49, 0.37);
+    if (abs(nrm.z) > 0.5 && pil < 0.055) baseCol = vec3(0.84, 0.85, 0.86);
+    if (fy < 0.08 || fy > 0.94) baseCol *= 0.88;
+    else if (fy > 0.26 && fy < 0.82 && fx > 0.14 && fx < 0.86 && vWorldPos.y > 0.9 && !(abs(nrm.z) > 0.5 && pil < 0.055)) {
+      float ch = fract(sin(floor(vWorldPos.y / fh) * 12.9898 + floor(hc / 3.4) * 78.233) * 43758.5453);
+      float nf = smoothstep(8.0, -3.0, uSunAltDeg);
+      float lw = step(0.45, ch) * nf;
+      baseCol = mix(vec3(0.24, 0.33, 0.43), vec3(0.98, 0.82, 0.45), lw);
+      em = lw * 0.55;
+    }
+    baseCol *= mix(0.86, 1.0, smoothstep(0.0, 2.0, vWorldPos.y));
+  }
+
+  float dayAmt = smoothstep(-4.0, 12.0, uSunAltDeg);
+  float gold = smoothstep(0.0, 10.0, uSunAltDeg) * (1.0 - smoothstep(10.0, 28.0, uSunAltDeg));
+  vec3 sunCol = mix(vec3(1.0, 0.96, 0.88), vec3(1.0, 0.68, 0.36), gold);
+  vec3 skyAmb = mix(vec3(0.14, 0.18, 0.28), vec3(0.42, 0.48, 0.58), dayAmt);
+
+  bool bSh = inBuildingShadow(vWorldPos, nrm);
+  float dir = (bSh ? 0.0 : 1.0) * max(dot(nrm, uSunDir), 0.0) * dayAmt;
+  vec3 hemi = mix(skyAmb * 0.65, skyAmb * 1.15, nrm.y * 0.5 + 0.5);
+  vec3 col = baseCol * (hemi * 0.46 + sunCol * dir * 0.84) + baseCol * em;
+  if (bSh && dayAmt > 0.2 && (vMatType < 0.5 || (vMatType > 2.5 && vMatType < 3.5))) {
+    col = mix(col, col * vec3(0.74, 0.82, 0.98), 0.48 * dayAmt);
+  }
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}`;
+
+// === MATRIX & GEOMETRY ===
+function mat4Persp(fov, asp, near, far) {
+  const f = 1 / Math.tan(fov * 0.5), nf = 1 / (near - far);
+  return new Float32Array([f / asp, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+}
+function mat4LookAt(eye, tgt, up) {
+  let zx = eye[0] - tgt[0], zy = eye[1] - tgt[1], zz = eye[2] - tgt[2];
+  let l = Math.hypot(zx, zy, zz) || 1; zx /= l; zy /= l; zz /= l;
+  let xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx;
+  l = Math.hypot(xx, xy, xz) || 1; xx /= l; xy /= l; xz /= l;
+  const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+  return new Float32Array([
+    xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
+    -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+    -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+    -(zx * eye[0] + zy * eye[1] + zz * eye[2]), 1
+  ]);
+}
+function mat4Mul(a, b) {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
+    o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+  return o;
+}
+function project(vp, p, w, h) {
+  const x = vp[0] * p[0] + vp[4] * p[1] + vp[8] * p[2] + vp[12];
+  const y = vp[1] * p[0] + vp[5] * p[1] + vp[9] * p[2] + vp[13];
+  const z = vp[2] * p[0] + vp[6] * p[1] + vp[10] * p[2] + vp[14];
+  const ww = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15];
+  if (ww <= 0.1 || z / ww < -1 || z / ww > 1) return null;
+  return { x: (x / ww * 0.5 + 0.5) * w, y: (0.5 - y / ww * 0.5) * h };
+}
+
+function pushBox(arr, mn, mx, col, mt) {
+  const [x0, y0, z0] = mn, [x1, y1, z1] = mx, [r, g, b] = col;
+  const faces = [
+    [[0,0,1], [[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]]],
+    [[0,0,-1],[[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]]],
+    [[1,0,0], [[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]]],
+    [[-1,0,0],[[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]]],
+    [[0,1,0], [[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0]]],
+    [[0,-1,0],[[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]]]
+  ];
+  for (const [n, v] of faces) for (const k of [0,1,2,0,2,3])
+    arr.push(v[k][0], v[k][1], v[k][2], n[0], n[1], n[2], r, g, b, mt);
+}
+function pushHippedRoof(arr, x0, x1, z0, z1, yb, yt, ix, iz, col, mt) {
+  const [r, g, b] = col, rx0 = x0 + ix, rx1 = x1 - ix, rz0 = z0 + iz, rz1 = z1 - iz;
+  const q = (p0, p1, p2, p3) => {
+    const ux = p1[0]-p0[0], uy = p1[1]-p0[1], uz = p1[2]-p0[2];
+    const vx = p2[0]-p0[0], vy = p2[1]-p0[1], vz = p2[2]-p0[2];
+    let nx = uy*vz - uz*vy, ny = uz*vx - ux*vz, nz = ux*vy - uy*vx;
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    for (const p of [p0, p1, p2, p0, p2, p3]) arr.push(p[0], p[1], p[2], nx, ny, nz, r, g, b, mt);
+  };
+  q([x0,yb,z1],[x1,yb,z1],[rx1,yt,rz1],[rx0,yt,rz1]);
+  q([x1,yb,z0],[x0,yb,z0],[rx0,yt,rz0],[rx1,yt,rz0]);
+  q([x1,yb,z1],[x1,yb,z0],[rx1,yt,rz0],[rx1,yt,rz1]);
+  q([x0,yb,z0],[x0,yb,z1],[rx0,yt,rz1],[rx0,yt,rz0]);
+  q([rx0,yt,rz1],[rx1,yt,rz1],[rx1,yt,rz0],[rx0,yt,rz0]);
+}
+function pushSphere(arr, cx, cy, cz, rad, col, mt, ln = 7, nn = 10) {
+  const [r, g, b] = col;
+  for (let i = 0; i < ln; i++) {
+    const t0 = Math.PI * (i / ln - 0.5), t1 = Math.PI * ((i + 1) / ln - 0.5);
+    for (let j = 0; j < nn; j++) {
+      const p0 = 2 * Math.PI * j / nn, p1 = 2 * Math.PI * (j + 1) / nn;
+      const pts = [
+        [Math.cos(t0)*Math.cos(p0), Math.sin(t0), Math.cos(t0)*Math.sin(p0)],
+        [Math.cos(t0)*Math.cos(p1), Math.sin(t0), Math.cos(t0)*Math.sin(p1)],
+        [Math.cos(t1)*Math.cos(p1), Math.sin(t1), Math.cos(t1)*Math.sin(p1)],
+        [Math.cos(t1)*Math.cos(p0), Math.sin(t1), Math.cos(t1)*Math.sin(p0)]
+      ];
+      for (const k of [0,1,2,0,2,3]) {
+        const n = pts[k];
+        arr.push(cx + n[0]*rad, cy + n[1]*rad, cz + n[2]*rad, n[0], n[1], n[2], r, g, b, mt);
+      }
+    }
+  }
+}
+
+function buildSceneMesh(zoneFilter) {
+  const v = [];
+  const gs = 130, gp = [[-gs,0,-gs],[gs,0,-gs],[gs,0,gs],[-gs,0,gs]];
+  for (const k of [0,2,1,0,3,2]) v.push(gp[k][0], 0, gp[k][2], 0, 1, 0, 0.5, 0.58, 0.45, 0.0);
+
+  for (const b of SCENE_BOXES) {
+    if (b.role === 'roof') continue;
+    pushBox(v, b.min, b.max, b.color, 1.0);
+    pushHippedRoof(v, b.min[0], b.max[0], b.min[2], b.max[2], b.max[1], b.max[1] + 2.0, 2.2, 2.2, [0.27, 0.29, 0.33], 6.0);
+  }
+
+  const h = SITE.rackHeight, qb = h - 0.72;
+  for (const r of SJTU_RACKS) {
+    const sel = (zoneFilter === 'all' || zoneFilter === r.zone);
+    const col = sel ? r.pipeCol : [0.55, 0.58, 0.62];
+    if (r.orient === 'NS') {
+      const z0 = r.z - r.w * 0.5, z1 = r.z + r.w * 0.5;
+      pushBox(v, [r.x - 0.04, h - 0.04, z0], [r.x + 0.04, h + 0.04, z1], col, 2.0);
+      pushBox(v, [r.x - 0.045, 0, z0], [r.x + 0.045, h, z0 + 0.09], col, 2.0);
+      pushBox(v, [r.x - 0.045, 0, z1 - 0.09], [r.x + 0.045, h, z1], col, 2.0);
+      if (r.quilt) pushBox(v, [r.x - 0.11, qb, r.z - r.w * 0.38], [r.x + 0.11, h + 0.05, r.z + r.w * 0.38], r.quiltCol, 3.0);
+    } else {
+      const x0 = r.x - r.w * 0.5, x1 = r.x + r.w * 0.5;
+      pushBox(v, [x0, h - 0.04, r.z - 0.04], [x1, h + 0.04, r.z + 0.04], col, 2.0);
+      pushBox(v, [x0, 0, r.z - 0.045], [x0 + 0.09, h, r.z + 0.045], col, 2.0);
+      pushBox(v, [x1 - 0.09, 0, r.z - 0.045], [x1, h, r.z + 0.045], col, 2.0);
+      if (r.quilt) pushBox(v, [r.x - r.w * 0.36, qb, r.z - 0.11], [r.x + r.w * 0.36, h + 0.05, r.z + 0.11], r.quiltCol, 3.0);
+    }
+  }
+  return new Float32Array(v);
+}
+
+// === STATE ===
+function getTodayInfo() {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), 0, 0);
+  const doy = Math.max(1, Math.min(365, Math.floor((now - start) / 86400000)));
+  const rawHr = now.getHours() + now.getMinutes() / 60;
+  const isNight = (rawHr < 6.2 || rawHr > 18.8);
+  return { doy, hr: isNight ? 12.0 : rawHr, isNight };
+}
+
+const initToday = getTodayInfo();
+const state = {
+  dayOfYear: initToday.doy,
+  clockHours: initToday.hr,
+  nightNotice: initToday.isNight,
+  zoneFilter: 'all',
+  showHeatmap: false,
+  camPreset: 'ne',
+  camYaw: 0.72, camPitch: 0.54, camDist: 56, camTarget: [17.0, 3.2, -19.5],
+  playing: false
+};
+
+let gl = null, glRes = null, use2DFallback = false;
+let daySummary = null, annualData = null, lastSun = null;
+
+function isDark() { return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches; }
+
+// === WEBGL INIT & 2D FALLBACK ===
+function initWebGL() {
+  const canvas = document.getElementById('glCanvas');
+  const ctx = canvas.getContext('webgl', { antialias: true, alpha: false });
+  if (!ctx) { enableFallback2D(); return; }
+  const mk = (t, s) => {
+    const sh = ctx.createShader(t); ctx.shaderSource(sh, s); ctx.compileShader(sh);
+    return ctx.getShaderParameter(sh, ctx.COMPILE_STATUS) ? sh : null;
+  };
+  const vs = mk(ctx.VERTEX_SHADER, VS_SOLID), fs = mk(ctx.FRAGMENT_SHADER, FS_SOLID);
+  if (!vs || !fs) { enableFallback2D(); return; }
+  const prog = ctx.createProgram();
+  ctx.attachShader(prog, vs); ctx.attachShader(prog, fs); ctx.linkProgram(prog);
+  if (!ctx.getProgramParameter(prog, ctx.LINK_STATUS)) { enableFallback2D(); return; }
+
+  gl = ctx;
+  const heatTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, heatTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  glRes = {
+    prog, buf: gl.createBuffer(), count: 0, sunBuf: gl.createBuffer(), heatTex,
+    u: {
+      vp: gl.getUniformLocation(prog, 'uViewProj'),
+      sunDir: gl.getUniformLocation(prog, 'uSunDir'),
+      sunAlt: gl.getUniformLocation(prog, 'uSunAltDeg'),
+      showH: gl.getUniformLocation(prog, 'uShowHeatmap'),
+      heatTex: gl.getUniformLocation(prog, 'uHeatTex'),
+      isDark: gl.getUniformLocation(prog, 'uIsDark'),
+      bMin: [0,1,2,3].map(i => gl.getUniformLocation(prog, 'uBMin' + i)),
+      bMax: [0,1,2,3].map(i => gl.getUniformLocation(prog, 'uBMax' + i))
+    },
+    a: {
+      pos: gl.getAttribLocation(prog, 'aPos'),
+      nrm: gl.getAttribLocation(prog, 'aNormal'),
+      col: gl.getAttribLocation(prog, 'aColor'),
+      mt:  gl.getAttribLocation(prog, 'aMatType')
+    }
+  };
+  gl.enable(gl.DEPTH_TEST);
+}
+
+function enableFallback2D() {
+  use2DFallback = true;
+  document.getElementById('glCanvas').classList.add('hidden');
+  document.getElementById('fallback2d').classList.remove('hidden');
+  document.getElementById('vpHint').textContent = '2D 俯视日照模式（当前浏览器未启用 WebGL）';
+}
+
+function uploadMesh() {
+  if (!gl || !glRes) return;
+  const arr = buildSceneMesh(state.zoneFilter);
+  gl.bindBuffer(gl.ARRAY_BUFFER, glRes.buf);
+  gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
+  glRes.count = arr.length / 10;
+}
+
+function uploadHeat() {
+  if (!gl || !glRes || !daySummary) return;
+  const { heatGrid, hnx, hnz, maxHeat } = daySummary;
+  const px = new Uint8Array(hnx * hnz * 4);
+  for (let i = 0; i < heatGrid.length; i++) {
+    const v = Math.min(255, Math.round((heatGrid[i] / maxHeat) * 255));
+    px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v; px[i * 4 + 3] = 255;
+  }
+  gl.bindTexture(gl.TEXTURE_2D, glRes.heatTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, hnx, hnz, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  document.getElementById('heatMax').textContent = maxHeat.toFixed(1) + 'h';
+}
+
+function getCam() {
+  const ex = state.camTarget[0] + state.camDist * Math.cos(state.camPitch) * Math.sin(state.camYaw);
+  const ey = state.camTarget[1] + state.camDist * Math.sin(state.camPitch);
+  const ez = state.camTarget[2] - state.camDist * Math.cos(state.camPitch) * Math.cos(state.camYaw);
+  return { eye: [ex, Math.max(1.0, ey), ez], tgt: state.camTarget };
+}
+
+function renderFallback2D(w, h, dpr) {
+  const cv = document.getElementById('fallback2d');
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = isDark() ? '#1b2620' : '#86a374';
+  ctx.fillRect(0, 0, w, h);
+
+  const scale = Math.min(w / 78, h / 62);
+  const toX = x => w * 0.5 + (x - 10) * scale;
+  const toY = z => h * 0.5 + (z + 18) * scale;
+
+  // Eastern main road & connected asphalt pad
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(toX(39.5), 0, 7.5 * scale, h);
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(toX(2.5), toY(-22.4), 38.0 * scale, 6.4 * scale);
+  ctx.fillRect(toX(25.4), toY(-30.0), 6.0 * scale, 9.8 * scale);
+
+  // Buildings
+  ctx.fillStyle = '#d6c8b2';
+  for (const b of SCENE_BOXES) {
+    if (b.role === 'roof') continue;
+    ctx.fillRect(toX(b.min[0]), toY(b.min[2]), (b.max[0] - b.min[0]) * scale, (b.max[2] - b.min[2]) * scale);
+  }
+
+  // Racks colored by live sunlit status
+  for (const r of SJTU_RACKS) {
+    const lit = lastSun && testPointSunlit(r.x, SITE.rackHeight, r.z, lastSun.sunLocal);
+    ctx.strokeStyle = lit ? '#fbbf24' : '#64748b';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    if (r.orient === 'NS') { ctx.moveTo(toX(r.x), toY(r.z - r.w / 2)); ctx.lineTo(toX(r.x), toY(r.z + r.w / 2)); }
+    else { ctx.moveTo(toX(r.x - r.w / 2), toY(r.z)); ctx.lineTo(toX(r.x + r.w / 2), toY(r.z)); }
+    ctx.stroke();
+  }
+}
+
+function drawBadge(ctx, x, y, txt, bg, fg) {
+  ctx.font = '600 12px -apple-system, BlinkMacSystemFont, sans-serif';
+  const tw = ctx.measureText(txt).width, bw = tw + 12, bh = 20;
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x - bw / 2, y - bh / 2, bw, bh, 5);
+  else ctx.rect(x - bw / 2, y - bh / 2, bw, bh);
+  ctx.fill();
+  ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(txt, x, y + 0.5);
+}
+
+function renderViewport() {
+  const wrap = document.getElementById('vpWrap');
+  const w = wrap.clientWidth || 360, h = wrap.clientHeight || 310;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  if (use2DFallback) { renderFallback2D(w, h, dpr); return; }
+
+  const glCv = document.getElementById('glCanvas');
+  const hudCv = document.getElementById('hudCanvas');
+  const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+  if (glCv.width !== pw || glCv.height !== ph) { glCv.width = pw; glCv.height = ph; }
+  if (hudCv.width !== pw || hudCv.height !== ph) { hudCv.width = pw; hudCv.height = ph; }
+
+  const { eye, tgt } = getCam();
+  const vp = mat4Mul(mat4Persp(44 * DEG2RAD, w / Math.max(1, h), 0.3, 420), mat4LookAt(eye, tgt, [0, 1, 0]));
+
+  if (gl && glRes && lastSun) {
+    gl.viewport(0, 0, pw, ph);
+    const alt = lastSun.altDeg;
+    const sky = alt <= -4 ? [0.06, 0.09, 0.17] : (alt < 12 ? [0.64, 0.54, 0.50] : (isDark() ? [0.22, 0.38, 0.58] : [0.54, 0.74, 0.93]));
+    gl.clearColor(sky[0], sky[1], sky[2], 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    gl.useProgram(glRes.prog);
+    const u = glRes.u, a = glRes.a;
+    gl.uniformMatrix4fv(u.vp, false, vp);
+    gl.uniform3f(u.sunDir, lastSun.sunLocal[0], lastSun.sunLocal[1], lastSun.sunLocal[2]);
+    gl.uniform1f(u.sunAlt, lastSun.altDeg);
+    gl.uniform1f(u.showH, state.showHeatmap ? 1 : 0);
+    gl.uniform1f(u.isDark, isDark() ? 1 : 0);
+    for (let i = 0; i < 4; i++) {
+      gl.uniform3f(u.bMin[i], SCENE_BOXES[i].min[0], SCENE_BOXES[i].min[1], SCENE_BOXES[i].min[2]);
+      gl.uniform3f(u.bMax[i], SCENE_BOXES[i].max[0], SCENE_BOXES[i].max[1], SCENE_BOXES[i].max[2]);
+    }
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, glRes.heatTex); gl.uniform1i(u.heatTex, 0);
+
+    const drawBuf = (buf, cnt) => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      const st = 40;
+      gl.enableVertexAttribArray(a.pos); gl.vertexAttribPointer(a.pos, 3, gl.FLOAT, false, st, 0);
+      gl.enableVertexAttribArray(a.nrm); gl.vertexAttribPointer(a.nrm, 3, gl.FLOAT, false, st, 12);
+      gl.enableVertexAttribArray(a.col); gl.vertexAttribPointer(a.col, 3, gl.FLOAT, false, st, 24);
+      gl.enableVertexAttribArray(a.mt);  gl.vertexAttribPointer(a.mt,  1, gl.FLOAT, false, st, 36);
+      gl.drawArrays(gl.TRIANGLES, 0, cnt);
+    };
+    drawBuf(glRes.buf, glRes.count);
+
+    if (lastSun.altDeg > 0) {
+      const sv = [], R = 58;
+      pushSphere(sv, 16 + lastSun.sunLocal[0] * R, Math.max(1.5, lastSun.sunLocal[1] * R), -19 + lastSun.sunLocal[2] * R, 2.3, [1, 0.93, 0.45], 4.0, 8, 12);
+      gl.bindBuffer(gl.ARRAY_BUFFER, glRes.sunBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(sv), gl.DYNAMIC_DRAW);
+      drawBuf(glRes.sunBuf, sv.length / 10);
+    }
+  }
+
+  // Minimal readable HUD
+  const ctx = hudCv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const bg = isDark() ? 'rgba(15,23,42,0.82)' : 'rgba(255,255,255,0.88)';
+  const fg = isDark() ? '#f8fafc' : '#0f172a';
+  const tags = [
+    { p: [0, 24.5, 5.4], t: '西41舍', bg, fg },
+    { p: [-1, 24.5, -34.5], t: '西44舍', bg, fg },
+    { p: [14, 3.0, -17.2], t: 'A区', bg: 'rgba(37,99,235,0.88)', fg: '#fff' },
+    { p: [19.9, 3.0, -21.6], t: 'B区', bg: 'rgba(180,83,9,0.88)', fg: '#fff' },
+    { p: [28.3, 3.1, -25.8], t: 'C区', bg: 'rgba(5,150,105,0.90)', fg: '#fff' }
+  ];
+  for (const tg of tags) {
+    const sp = project(vp, tg.p, w, h);
+    if (sp && sp.x > 26 && sp.x < w - 26 && sp.y > 18 && sp.y < h - 18) drawBadge(ctx, sp.x, sp.y, tg.t, tg.bg, tg.fg);
+  }
+  const yr = SITE.yaw * DEG2RAD;
+  const spN = project(vp, [16 + Math.sin(yr) * 44, 0.5, -19 - Math.cos(yr) * 44], w, h);
+  if (spN && spN.x > 20 && spN.x < w - 20 && spN.y > 16 && spN.y < h - 16) drawBadge(ctx, spN.x, spN.y, '北 N', 'rgba(220,38,38,0.88)', '#fff');
+}
+
+// === 2D MINI ZONE BARS & ANNUAL HEATMAP ===
+function renderMiniBar(zone) {
+  const cv = document.getElementById('zBar' + zone);
+  if (!cv || !daySummary) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = cv.clientWidth || 200, h = cv.clientHeight || 24;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const slots = daySummary.byZone[zone].slots;
+  for (let i = 0; i < slots.length; i++) {
+    const x0 = ((slots[i].t - 6) / 13) * w, bw = Math.max(1, (10 / 60 / 13) * w + 0.6);
+    if (slots[i].r > 0) {
+      ctx.fillStyle = slots[i].r >= 0.6 ? '#f59e0b' : '#fcd34d';
+      ctx.fillRect(x0, h * (1 - slots[i].r), bw, h * slots[i].r);
+    }
+  }
+  const cx = ((state.clockHours - 6) / 13) * w;
+  ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, h); ctx.stroke();
+}
+
+function renderAnnual() {
+  const cv = document.getElementById('annualCanvas');
+  if (!cv || !annualData) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = cv.clientWidth || 320, h = cv.clientHeight || 220;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const pL = 38, pR = 10, pT = 10, pB = 22;
+  const pw = w - pL - pR, ph = h - pT - pB;
+  const { nD, nT, grid } = annualData, cw = pw / nD, ch = ph / nT, dark = isDark();
+
+  for (let id = 0; id < nD; id++) {
+    for (let it = 0; it < nT; it++) {
+      const v = grid[id * nT + it];
+      if (v < 0) ctx.fillStyle = dark ? '#0f172a' : '#cbd5e1';
+      else if (v === 0) ctx.fillStyle = dark ? '#1e293b' : '#94a3b8';
+      else {
+        const r = Math.round(125 + 128 * Math.min(1, v * 1.4));
+        const g = Math.round(58 + 166 * v);
+        const b = Math.round(15 + 56 * Math.max(0, v - 0.5) * 2);
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+      }
+      ctx.fillRect(pL + id * cw, pT + it * ch, cw + 0.6, ch + 0.6);
+    }
+  }
+  ctx.fillStyle = dark ? '#94a3b8' : '#475569';
+  ctx.font = '11px -apple-system, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let m = 1; m <= 12; m += 2) ctx.fillText(`${m}月`, pL + (((m - 1) * 30.4 + 15) / 365) * pw, pT + ph + 5);
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let hr = 7; hr <= 18; hr += 3) ctx.fillText(`${hr}点`, pL - 5, pT + ((hr - 6) / 13) * ph);
+
+  const cx = pL + ((state.dayOfYear - 1) / 365) * pw;
+  const cy = pT + ((state.clockHours - 6) / 13) * ph;
+  ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(cx, pT); ctx.lineTo(cx, pT + ph); ctx.moveTo(pL, cy); ctx.lineTo(pL + pw, cy); ctx.stroke();
+  ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fill();
+}
+
+// === UI UPDATE ===
+function updateInstant() {
+  lastSun = computeSunPosition(state.dayOfYear, state.clockHours);
+  const rA = evaluateZone(lastSun, 'A', true);
+  const rB = evaluateZone(lastSun, 'B', true);
+  const rC = evaluateZone(lastSun, 'C', true);
+  const map = { A: rA, B: rB, C: rC };
+
+  for (const z of ['A', 'B', 'C']) {
+    const el = document.getElementById('zBadge' + z);
+    const r = map[z];
+    if (lastSun.altDeg <= 0) { el.textContent = '🌙 夜间'; el.className = 'z-badge'; }
+    else if (r >= 0.75) { el.textContent = '☀️ 正在晒'; el.className = 'z-badge lit'; }
+    else if (r > 0.15) { el.textContent = `⛅ 半晒 ${Math.round(r * 100)}%`; el.className = 'z-badge lit'; }
+    else { el.textContent = '🌥 阴影中'; el.className = 'z-badge'; }
+    renderMiniBar(z);
+  }
+
+  const labelOf = r => lastSun.altDeg <= 0 ? '夜间' : (r >= 0.75 ? '直射' : (r > 0.15 ? '半晒' : '阴影'));
+  const notice = state.nightNotice ? '（当前已天黑，已切至午间预览）' : '';
+  document.getElementById('recSub').textContent =
+    `此刻 ${formatTimeHM(state.clockHours)}：A区${labelOf(rA)} · B区${labelOf(rB)} · C区${labelOf(rC)}${notice}`;
+  document.getElementById('lblDate').textContent = dayToStr(state.dayOfYear);
+  document.getElementById('lblTime').textContent = formatTimeHM(state.clockHours);
+
+  renderViewport();
+  renderAnnual();
+}
+
+function updateDay() {
+  daySummary = computeDaySummary(state.dayOfYear);
+  uploadHeat();
+
+  const names = { A: 'A区 · 南排前杆', B: 'B区 · 北排后杆', C: 'C区 · 东侧北伸' };
+  const bz = daySummary.bestZone;
+  const bi = daySummary.byZone[bz];
+  document.getElementById('recMain').textContent =
+    `${dayToStr(state.dayOfYear)} 首选 ${names[bz]}（可晒约 ${bi.hours.toFixed(1)} 小时）`;
+
+  for (const z of ['A', 'B', 'C']) {
+    const info = daySummary.byZone[z];
+    document.getElementById('zHours' + z).textContent = `${info.hours.toFixed(1)} 小时`;
+    document.getElementById('zWin' + z).textContent = `最佳：${formatWindows(info.wins)}`;
+    document.getElementById('zBest' + z).classList.toggle('hidden', z !== bz);
+  }
+  updateInstant();
+}
+
+function updateZoneSelection(z) {
+  state.zoneFilter = z;
+  document.querySelectorAll('.z-card').forEach(c => c.classList.toggle('selected', c.getAttribute('data-zone') === z));
+  document.getElementById('btnAllZones').classList.toggle('active', z === 'all');
+  const lbls = { all: '全部三区', A: 'A区 · 南排前杆', B: 'B区 · 北排后杆', C: 'C区 · 东侧北伸' };
+  document.getElementById('annZoneLabel').textContent = '当前显示：' + lbls[z];
+  uploadMesh();
+  annualData = computeAnnual(state.zoneFilter);
+  renderViewport();
+  renderAnnual();
+}
+
+// === MULTI-TOUCH ORBIT & PINCH-ZOOM ===
+function setupTouchAndMouse() {
+  const wrap = document.getElementById('vpWrap');
+  const ptrs = new Map();
+  let lastPinchDist = null;
+
+  wrap.addEventListener('contextmenu', e => e.preventDefault());
+  wrap.addEventListener('pointerdown', e => {
+    if (use2DFallback) return;
+    wrap.setPointerCapture(e.pointerId);
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, btn: e.button, shift: e.shiftKey });
+    if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()];
+      lastPinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  });
+  wrap.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId)) return;
+    const prev = ptrs.get(e.pointerId);
+    const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+    ptrs.set(e.pointerId, { ...prev, x: e.clientX, y: e.clientY });
+
+    if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      if (lastPinchDist && dist > 10) {
+        state.camDist = Math.max(18, Math.min(130, state.camDist * (lastPinchDist / dist)));
+        renderViewport();
+      }
+      lastPinchDist = dist;
+      return;
+    }
+
+    if (ptrs.size === 1) {
+      if (prev.btn === 2 || prev.shift) {
+        const sc = state.camDist * 0.0018;
+        state.camTarget[0] -= dx * sc * Math.cos(state.camYaw);
+        state.camTarget[2] -= dx * sc * Math.sin(state.camYaw);
+      } else {
+        state.camYaw += dx * 0.008;
+        state.camPitch = Math.max(0.10, Math.min(1.50, state.camPitch + dy * 0.008));
+      }
+      renderViewport();
+    }
+  });
+  const endPtr = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) lastPinchDist = null; };
+  wrap.addEventListener('pointerup', endPtr);
+  wrap.addEventListener('pointercancel', endPtr);
+  wrap.addEventListener('wheel', e => {
+    if (use2DFallback) return;
+    e.preventDefault();
+    state.camDist = Math.max(18, Math.min(130, state.camDist * (1 + Math.sign(e.deltaY) * 0.08)));
+    renderViewport();
+  }, { passive: false });
+}
+
+// === PLAYBACK & EVENTS ===
+let rafId = null, lastTs = 0;
+function stopPlay() {
+  state.playing = false;
+  if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+  document.getElementById('btnPlay').textContent = '▶ 播放全天';
+}
+function togglePlay() {
+  if (state.playing) { stopPlay(); return; }
+  state.playing = true; state.nightNotice = false;
+  document.getElementById('btnPlay').textContent = '⏸ 暂停';
+  lastTs = performance.now();
+  const tick = now => {
+    if (!state.playing) return;
+    const dt = Math.min(0.08, (now - lastTs) / 1000); lastTs = now;
+    state.clockHours += dt * 1.5;
+    if (state.clockHours > 19) state.clockHours = 6.0;
+    document.getElementById('slTime').value = state.clockHours;
+    updateInstant();
+    rafId = requestAnimationFrame(tick);
+  };
+  rafId = requestAnimationFrame(tick);
+}
+
+function wireUI() {
+  document.querySelectorAll('.cam-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = btn.getAttribute('data-cam');
+      state.camPreset = p;
+      document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('active', b === btn));
+      if (p === 'ne') { state.camYaw = 0.72; state.camPitch = 0.54; state.camDist = 56; state.camTarget = [17, 3.2, -19.5]; }
+      else if (p === 'top') { state.camYaw = 0.0; state.camPitch = 1.48; state.camDist = 72; state.camTarget = [18, 0, -21]; }
+      renderViewport();
+    });
+  });
+
+  document.getElementById('btnHeat').addEventListener('click', e => {
+    state.showHeatmap = !state.showHeatmap;
+    e.currentTarget.classList.toggle('active', state.showHeatmap);
+    document.getElementById('heatLegend').classList.toggle('show', state.showHeatmap);
+    renderViewport();
+  });
+
+  document.getElementById('slDay').addEventListener('input', e => {
+    stopPlay(); state.nightNotice = false;
+    state.dayOfYear = Number(e.target.value);
+    updateDay();
+  });
+  document.getElementById('slTime').addEventListener('input', e => {
+    stopPlay(); state.nightNotice = false;
+    state.clockHours = Number(e.target.value);
+    updateInstant();
+  });
+
+  document.querySelectorAll('.chip-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      stopPlay();
+      const j = btn.getAttribute('data-jump');
+      if (j === 'now') {
+        const ti = getTodayInfo();
+        state.dayOfYear = ti.doy; state.clockHours = ti.hr; state.nightNotice = ti.isNight;
+        document.getElementById('slTime').value = state.clockHours;
+      } else {
+        state.nightNotice = false; state.dayOfYear = Number(j);
+      }
+      document.getElementById('slDay').value = state.dayOfYear;
+      updateDay();
+    });
+  });
+
+  document.getElementById('btnPlay').addEventListener('click', togglePlay);
+  document.getElementById('btnAllZones').addEventListener('click', () => updateZoneSelection('all'));
+  document.querySelectorAll('.z-card').forEach(c => {
+    c.addEventListener('click', () => {
+      const z = c.getAttribute('data-zone');
+      updateZoneSelection(state.zoneFilter === z ? 'all' : z);
+    });
+  });
+
+  const annCv = document.getElementById('annualCanvas');
+  let dragAnn = false;
+  const scrubAnn = e => {
+    const r = annCv.getBoundingClientRect();
+    const rx = Math.max(0, Math.min(1, (e.clientX - r.left - 38) / Math.max(1, r.width - 48)));
+    const ry = Math.max(0, Math.min(1, (e.clientY - r.top - 10) / Math.max(1, r.height - 32)));
+    stopPlay(); state.nightNotice = false;
+    state.dayOfYear = Math.max(1, Math.min(365, Math.round(1 + rx * 364)));
+    state.clockHours = 6 + ry * 13;
+    document.getElementById('slDay').value = state.dayOfYear;
+    document.getElementById('slTime').value = state.clockHours;
+    updateDay();
+  };
+  annCv.addEventListener('pointerdown', e => { dragAnn = true; annCv.setPointerCapture(e.pointerId); scrubAnn(e); });
+  annCv.addEventListener('pointermove', e => { if (dragAnn) scrubAnn(e); });
+  annCv.addEventListener('pointerup', () => { dragAnn = false; });
+
+  window.addEventListener('resize', () => {
+    renderViewport();
+    for (const z of ['A', 'B', 'C']) renderMiniBar(z);
+    renderAnnual();
+  });
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('slDay').value = state.dayOfYear;
+  document.getElementById('slTime').value = state.clockHours;
+  initWebGL();
+  uploadMesh();
+  setupTouchAndMouse();
+  wireUI();
+  annualData = computeAnnual(state.zoneFilter);
+  updateDay();
+});
+</script>
+</body>
+</html>
